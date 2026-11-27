@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delhi Bus Crowding Planner</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/static/style.css?v=2">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">●</span> Delhi Bus <b>Crowding</b> Planner</div>
+  <nav>
+    <button class="tab active" data-tab="plan">Plan a trip</button>
+    <button class="tab" data-tab="ops">Operator view</button>
+    <button class="tab" data-tab="about">How it works</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ===================== COMMUTER ===================== -->
+  <section id="plan" class="view active">
+    <aside class="panel">
+      <form id="planForm" autocomplete="off">
+        <label>From<input id="from" placeholder="Bus stop or click the map" value="Anand Vihar ISBT"></label>
+        <label>To<input id="to" placeholder="Bus stop or click the map" value="Connaught Place"></label>
+        <div class="row">
+          <label>Date<input id="date" type="date" value="2026-10-27"></label>
+          <label>Leave at<input id="time" type="time" value="18:00"></label>
+        </div>
+        <label class="slider">
+          <span>Fastest</span>
+          <input id="comfort" type="range" min="0" max="1" step="0.25" value="0.5">
+          <span>Most comfortable</span>
+        </label>
+        <button type="submit" class="primary">Find buses</button>
+        <div class="legend">
+          <span class="pill seats">Seats available</span>
+          <span class="pill standing">Standing room</span>
+          <span class="pill crowded">Crowded</span>
+        </div>
+      </form>
+      <div id="results"></div>
+    </aside>
+    <div id="map" class="map"></div>
+  </section>
+
+  <!-- ===================== OPERATOR ===================== -->
+  <section id="ops" class="view">
+    <aside class="panel wide">
+      <div class="row controls">
+        <label>Day<select id="opsDay">
+          <option value="weekday">Weekday</option><option value="saturday">Saturday</option>
+          <option value="sunday">Sunday / holiday</option></select></label>
+        <label class="grow">Hour <b id="opsHourLbl">18:00</b>
+          <input id="opsHour" type="range" min="5" max="23" value="18"></label>
+      </div>
+      <h3>Across the network, by hour</h3>
+      <p class="hint">Share of bus-stop passes at each crowding level.</p>
+      <svg id="hourly" viewBox="0 0 560 170" preserveAspectRatio="none"></svg>
+      <h3>Where extra buses would help most <span class="hint">(this hour)</span></h3>
+      <p class="hint">Ranked by riders over capacity. “Extra buses” is the number of extra buses
+        needed in this hour to bring the busiest stretch down to rated capacity.</p>
+      <div id="opsTable"></div>
+      <div id="heat"></div>
+    </aside>
+    <div id="opsMap" class="map"></div>
+  </section>
+
+  <!-- ===================== ABOUT ===================== -->
+  <section id="about" class="view">
+    <article class="about">
+      <h2>How the crowding estimate works</h2>
+      <ol>
+        <li><b>Tickets → who is on board.</b> 2.56 million e-tickets from October 2026 give a boarding and an
+          alighting stop. Each ticket is placed on its route's stop sequence, and we count the ticket
+          holders riding every stretch between two stops, by hour and day type.</li>
+        <li><b>GPS → how many buses ran.</b> 31 days of bus GPS tell us how many buses actually passed
+          each stretch in each hour. Riders ÷ buses = ticket holders per bus.</li>
+        <li><b>Ticket sample → all riders.</b> E-tickets are only part of all riders (cash tickets, passes and
+          free rides for women are missing). We scale them up so the city-wide total matches DTC's
+          published ridership. Routes where e-tickets are unusually popular are scaled up less (see technical note).</li>
+        <li><b>Riders → a level you can read.</b> Load is compared with the bus's seats and rated capacity
+          (12 m bus: 37 seats, 63 total; 9 m DEVi bus: 23 seats, 36 total).</li>
+      </ol>
+      <p>Each estimate carries a <b>confidence</b> based on how many tickets it rests on.
+        Travel times come from the median GPS speed for that stretch, hour and day type.</p>
+      <p id="aboutMeta" class="hint"></p>
+    </article>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/static/app.js?v=2"></script>
+</body>
+</html>

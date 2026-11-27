@@ -1,0 +1,304 @@
+{
+  "ticket_status_share": {
+    "ok": 0.9696,
+    "stop_unmatched": 0.0182,
+    "no_route": 0.0083,
+    "reverse_order": 0.0033,
+    "same_stop": 0.0004
+  },
+  "route_method_share": {
+    "exact": 0.9823,
+    "unmatched": 0.0083,
+    "prefix": 0.0055,
+    "gps": 0.0027,
+    "strip_suffix": 0.0011
+  },
+  "linked_tickets": 1232781,
+  "route_agrees_with_gps": 0.9422873973560592,
+  "board_vs_gps": {
+    "n": 129063,
+    "exact": 0.6482493046031783,
+    "within_1": 0.9345900839125079,
+    "within_2": 0.9737570023941796,
+    "bus_one_stop_ahead": 0.22782672028389236
+  },
+  "peaks": {
+    "am_peak_hour": 9,
+    "pm_peak_hour": 18,
+    "am_to_midday_ratio": 4.328102987612339
+  },
+  "tickets_per_day": {
+    "saturday": 75405.0,
+    "sunday": 44540.0,
+    "weekday": 95782.0
+  },
+  "saturday_vs_weekday": 0.7872564449908255,
+  "sunday_vs_weekday": 0.46501551704787186,
+  "holidays": [
+    "2026-10-02",
+    "2026-10-20"
+  ],
+  "weekday_crowded_share_8_10": 0.07897046953439713,
+  "weekday_crowded_share_12_15": 0.002619698876515031,
+  "top_routes": [
+    {
+      "route_name": "258DOWN",
+      "route_desc": "CHAUHAN PATTI (TERMINAL) to Mori Gate Terminal",
+      "hour": 9,
+      "peak_load": 126.0,
+      "capacity": 63.0,
+      "buses_per_day": 8.0,
+      "extra_buses": 9.0,
+      "busiest_stretch": "Pusta No 2 Sonia Vihar \u2192 Pusta No 1 Sonia Vihar",
+      "confidence": "high"
+    },
+    {
+      "route_name": "778DOWN",
+      "route_desc": "Madhu Vihar to Inderlok Metro Station",
+      "hour": 9,
+      "peak_load": 110.4000015258789,
+      "capacity": 55.20000076293945,
+      "buses_per_day": 11.899999618530273,
+      "extra_buses": 12.0,
+      "busiest_stretch": "Maya Enclave \u2192 Zunk Market",
+      "confidence": "high"
+    },
+    {
+      "route_name": "569DOWN",
+      "route_desc": "Sultan Puri (T) to Safdurjung Terminal",
+      "hour": 8,
+      "peak_load": 117.9000015258789,
+      "capacity": 63.0,
+      "buses_per_day": 5.599999904632568,
+      "extra_buses": 5.0,
+      "busiest_stretch": "Rajouri Garden Ring Road \u2192 Rajouri Garden Market",
+      "confidence": "high"
+    },
+    {
+      "route_name": "8UP",
+      "route_desc": "Badarpur Border (T) to Noida Ph 2 Phool Mandi",
+      "hour": 9,
+      "peak_load": 126.0,
+      "capacity": 63.0,
+      "buses_per_day": 7.699999809265137,
+      "extra_buses": 8.0,
+      "busiest_stretch": "Onida Factory \u2192 Ali Village",
+      "confidence": "high"
+    },
+    {
+      "route_name": "192UP",
+      "route_desc": "ISBT Kashmere Gate City Bus Terminal / ISBT Maharana Pratap Bus Terminal to Keshav Nagar Mukti Ashram",
+      "hour": 19,
+      "peak_load": 126.0,
+      "capacity": 63.0,
+      "buses_per_day": 5.800000190734863,
+      "extra_buses": 6.0,
+      "busiest_stretch": "Sarvodhya Vidhyalay Burari \u2192 Burari School",
+      "confidence": "high"
+    },
+    {
+      "route_name": "918DOWN",
+      "route_desc": "Qamruddin Nagar Terminal to Delhi Secretariat",
+      "hour": 9,
+      "peak_load": 121.5,
+      "capacity": 62.0,
+      "buses_per_day": 8.300000190734863,
+      "extra_buses": 8.0,
+      "busiest_stretch": "Liberty Cinema \u2192 Dev Nagar / Khalsa College",
+      "confidence": "high"
+    },
+    {
+      "route_name": "258UP",
+      "route_desc": "Mori Gate Terminal to CHAUHAN PATTI (TERMINAL)",
+      "hour": 19,
+      "peak_load": 126.0,
+      "capacity": 63.0,
+      "buses_per_day": 6.599999904632568,
+      "extra_buses": 7.0,
+      "busiest_stretch": "Sonia Vihar Pusta No.1 \u2192 Pusta No 2 Sonia Vihar",
+      "confidence": "high"
+    },
+    {
+      "route_name": "405DOWN",
+      "route_desc": "Badarpur Border (T) to Mori Gate Terminal",
+      "hour": 9,
+      "peak_load": 115.19999694824219,
+      "capacity": 63.0,
+      "buses_per_day": 10.0,
+      "extra_buses": 9.0,
+      "busiest_stretch": "Madanpur Khadar Crossing \u2192 Sarita Vihar",
+      "confidence": "high"
+    },
+    {
+      "route_name": "778UP",
+      "route_desc": "Inderlok Metro Station to MADHU VIHAR ( TOWARDS NAJAFGARH)",
+      "hour": 19,
+      "peak_load": 111.19999694824219,
+      "capacity": 55.599998474121094,
+      "buses_per_day": 7.300000190734863,
+      "extra_buses": 8.0,
+      "busiest_stretch": "Desu Colony Janak Puri \u2192 Janak Cinema",
+      "confidence": "high"
+    },
+    {
+      "route_name": "978DOWN",
+      "route_desc": "Dichau Kalan Depot to Azadpur Terminal",
+      "hour": 9,
+      "peak_load": 114.4000015258789,
+      "capacity": 62.5,
+      "buses_per_day": 13.199999809265137,
+      "extra_buses": 12.0,
+      "busiest_stretch": "Nangloi Village Najafgarh Road \u2192 Nangloi (Najafgarh Road)",
+      "confidence": "high"
+    },
+    {
+      "route_name": "GL-23UP",
+      "route_desc": "ISBT Kashmere Gate City Bus Terminal / ISBT Maharana Pratap Bus Terminal to Anand Vihar ISBT",
+      "hour": 9,
+      "peak_load": 126.0,
+      "capacity": 63.0,
+      "buses_per_day": 8.300000190734863,
+      "extra_buses": 9.0,
+      "busiest_stretch": "Jagatpuri FBlock \u2192 Hasanpur Depot",
+      "confidence": "high"
+    },
+    {
+      "route_name": "78UP",
+      "route_desc": "Azadpur Metro Station to Inderpuri Krishi Kunj (T)",
+      "hour": 9,
+      "peak_load": 120.0,
+      "capacity": 63.0,
+      "buses_per_day": 12.0,
+      "extra_buses": 11.0,
+      "busiest_stretch": "Zakhira \u2192 DCM Chemical / Shivaji Marg",
+      "confidence": "high"
+    },
+    {
+      "route_name": "502DOWN",
+      "route_desc": "Mehrauli Terminal to Kashmere Gate City Bus Terminal",
+      "hour": 9,
+      "peak_load": 123.5999984741211,
+      "capacity": 61.79999923706055,
+      "buses_per_day": 10.699999809265137,
+      "extra_buses": 11.0,
+      "busiest_stretch": "Adhchini Village \u2192 Mothers International School",
+      "confidence": "high"
+    },
+    {
+      "route_name": "227ADOWN",
+      "route_desc": "Sabha Pur X-ing to Old Delhi Railway Station",
+      "hour": 10,
+      "peak_load": 126.0,
+      "capacity": 63.0,
+      "buses_per_day": 8.0,
+      "extra_buses": 8.0,
+      "busiest_stretch": "Shyam Giri Mandir \u2192 Shastri Park Metro Depot",
+      "confidence": "high"
+    },
+    {
+      "route_name": "991STLDOWN",
+      "route_desc": "Mubarakpur Dabas Village to Karampura",
+      "hour": 9,
+      "peak_load": 126.0,
+      "capacity": 63.0,
+      "buses_per_day": 4.699999809265137,
+      "extra_buses": 5.0,
+      "busiest_stretch": "Madipur Village / CARI / P B Enclave \u2192 SPM College",
+      "confidence": "high"
+    }
+  ],
+  "map_0900_stretch_share": {
+    "crowded": 0.07100000232458115,
+    "seats": 0.5740000009536743,
+    "standing": 0.35499998927116394
+  },
+  "week_over_week": {
+    "high": {
+      "cells": 109220,
+      "spearman_load": 0.9041851474716222,
+      "same_level": 0.8459594000852398,
+      "within_one_level": 0.997945138589296,
+      "median_abs_rel_diff": 0.19234050512350997
+    },
+    "low": {
+      "cells": 506165,
+      "spearman_load": 0.6433716768978464,
+      "same_level": 0.9732897171652438,
+      "within_one_level": 0.9977285353859338,
+      "median_abs_rel_diff": 0.5315857129091075
+    },
+    "medium": {
+      "cells": 199212,
+      "spearman_load": 0.788606707334483,
+      "same_level": 0.9086922047644869,
+      "within_one_level": 0.9960421259273755,
+      "median_abs_rel_diff": 0.3159633748048787
+    },
+    "all": {
+      "cells": 814597,
+      "spearman_load": 0.8026050624447564,
+      "same_level": 0.9187900058173493,
+      "within_one_level": 0.997275139913493,
+      "median_abs_rel_diff": 0.38480107007003694
+    }
+  },
+  "route_hour_peak_spearman": 0.7992178501841708,
+  "calibration": {
+    "gamma": 0.30399846890237936,
+    "fit": {
+      "elasticity": -0.6960015310976206,
+      "gamma_raw": 0.30399846890237936
+    },
+    "method": "dwell-slope by route e-ticket intensity",
+    "system_e_per_trip": 2.395417446079499
+  },
+  "sensitivity_ridership": {
+    "riders_low": {
+      "crowded_share_8_10": 0.018966653886574113,
+      "standing_or_worse_8_10": 0.11563013678172254
+    },
+    "riders_mid": {
+      "crowded_share_8_10": 0.07854019509149847,
+      "standing_or_worse_8_10": 0.27259007139558344
+    },
+    "riders_high": {
+      "crowded_share_8_10": 0.1537876389314499,
+      "standing_or_worse_8_10": 0.3869566699456519
+    }
+  },
+  "sensitivity_alighting_same_level": {
+    "smear_0.0": 0.9960854628099927,
+    "smear_0.3": 0.9961998747083256
+  },
+  "sensitivity_gamma_note": "gamma=1 (uniform scale factor) puts 717A at ~385 on board at 09:00 \u2014 physically impossible; see note",
+  "tt_ratio_by_hour": {
+    "5": 0.788,
+    "6": 0.864,
+    "7": 0.98,
+    "8": 1.08,
+    "9": 1.245,
+    "10": 1.244,
+    "11": 1.255,
+    "12": 1.292,
+    "13": 1.295,
+    "14": 1.292,
+    "15": 1.284,
+    "16": 1.305,
+    "17": 1.39,
+    "18": 1.634,
+    "19": 1.593,
+    "20": 1.393,
+    "21": 1.139,
+    "22": 0.962,
+    "23": 0.869
+  },
+  "tt_holdout": {
+    "trips": 1950,
+    "mape_gps_model": 0.14251916059532013,
+    "mape_timetable": 0.2472963113640492,
+    "mean_ape_gps_model": 0.19484958252162518,
+    "mean_ape_timetable": 0.27546945943123863,
+    "within_10pct_model": 0.38153846153846155,
+    "within_10pct_timetable": 0.2041025641025641
+  }
+}

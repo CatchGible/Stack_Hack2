@@ -1,0 +1,18 @@
+# Raw hackathon data (large; distributed by the organisers)
+ps1/
+ps2/
+# Local environment and caches
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+# Generated data (rebuild with ./run_pipeline.sh; app bundle with deploy/make_bundle.sh)
+data/
+deploy/space/
+*.pkl
+docs/validation_log.txt
+# Internal notes (planning, reviews) and release artifacts
+notes/
+dist/
+deploy/static/

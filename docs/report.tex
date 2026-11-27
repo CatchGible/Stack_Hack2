@@ -1,0 +1,319 @@
+% Build:  cd docs && tectonic report.tex && mv report.pdf ..
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xurl}
+\usepackage{placeins}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+\title{How Crowded Is My Bus? A Crowding-Aware\\ Journey Planner for Delhi}
+
+\author{\IEEEauthorblockN{Team Namma Metro}
+\IEEEauthorblockA{Delhi Transport Stack Hackathon 2026, Problem 2\\
+Code: \url{https://github.com/CatchGible/StackHack}}}
+
+\maketitle
+
+\begin{abstract}
+Journey planners typically rank public transport options by travel time alone, although in-vehicle crowding strongly affects how passengers experience a journey. We present a method for estimating bus occupancy on the Delhi network at the level of route, inter-stop segment, hour and day type, and a journey planner that reports this occupancy alongside travel time. The method combines 2.56 million electronic tickets with 31 days of vehicle GPS data from October 2026. Because e-tickets form a small and route-dependent fraction of ridership, we calibrate route-specific expansion factors from stop dwell times observed in the GPS data, subject to total ridership matching published figures. The resulting estimates are temporally stable: independent estimates from the two halves of the month assign the same crowding level to 85\% of well-observed segment-hours. They also reproduce the expected peak-hour, weekday--weekend and corridor patterns. A GPS-derived travel-time model reduces the median error of trip-time predictions from 25\% (timetable) to 14\%. The system comprises a commuter-facing planner, an operator dashboard, a public API and a reproducible processing pipeline.
+\end{abstract}
+
+\begin{IEEEkeywords}
+public transport, bus crowding, ticketing data, GPS, GTFS, journey planning, Delhi
+\end{IEEEkeywords}
+
+%======================================================================
+\section{Introduction}
+In-vehicle crowding is a major determinant of perceived travel quality. Crowded buses are slower to board, less comfortable, and are often avoided by passengers who have alternatives; studies of crowding valuation find that time spent standing in a crowded vehicle is perceived as substantially longer than time spent seated~\cite{wardman}. Most journey planners nevertheless rank options by travel time and number of transfers only.
+
+Ticketing data offer a direct, if partial, view of passenger flows. Each ticket records where a passenger boarded and, in most cases, the intended alighting stop; aggregated over trips, such records describe the load profile along a route. This paper addresses three related problems: estimating on-board load by route, direction, segment and time of day from ticket records; mapping load to an interpretable crowding level (\emph{seats available}, \emph{standing room} or \emph{crowded}); and incorporating crowding into journey planning so that users can trade travel time against comfort. The same estimates are intended to support operational decisions, such as where additional capacity is most needed.
+
+The main contributions are:
+\begin{itemize}
+\item a crowding model covering 2{,}120 routes, giving for every segment, hour and day type a load estimate, an 80\% credible interval and a confidence class;
+\item a method for expanding a biased ticket sample to total ridership using GPS dwell times, which prevents routes with high e-ticket adoption from appearing overloaded;
+\item a journey planner with GPS-based travel times and an adjustable trade-off between speed and comfort, together with an operator view that identifies where additional buses are needed;
+\item a validation against observed patterns and held-out data, and a pipeline that reproduces all results on a laptop.
+\end{itemize}
+Section~II describes the data, Section~III the method and Section~IV the system. Validation, assumptions and limitations are discussed in Sections~V--VII.
+
+%======================================================================
+\section{Data}
+Table~\ref{tab:data} summarises the data. The principal limitation of the ticketing data is that they contain only electronic tickets issued through ONDC; conductor-issued (ETM) tickets, passes and fare-free journeys by women are absent. An average bus records five e-tickets per day, whereas the Delhi Transport Corporation (DTC) carries approximately 2.43 million (24.3 lakh) passengers daily~\cite{survey}. The tickets therefore describe the spatial and temporal distribution of travel, but not its volume.
+
+The GPS archive occupies 124\,GB uncompressed. It was processed one day at a time, which bounds the storage requirement at approximately 5\,GB.
+
+\begin{table}[!htb]
+\caption{Data sources}
+\label{tab:data}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}P{1.6cm}LL@{}}
+\toprule
+Dataset & Content & Use \\
+\midrule
+E-tickets (ONDC)~\cite{dts} & 2.56\,M tickets, 1--31 Oct 2026: route, boarding and alighting stop names, time, passenger count; vehicle number on 49\% & Spatial and temporal distribution of travel \\
+Bus GPS (DTC)~\cite{dts} & 31 days; about 26\,M position reports per day from about 6{,}200 buses & Bus passages, travel times, dwell times \\
+Static timetable (GTFS~\cite{gtfs}, 7 Oct 2026) & 2{,}574 routes, 6{,}862 stops, 80{,}357 trips, route shapes & Stop sequences, geometry \\
+Published figures & Daily DTC ridership~\cite{survey}; bus seating and capacity~\cite{evbus12,evbus9} & Expansion and crowding thresholds \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Method}
+For route $r$, segment $s$ (between stops $s$ and $s{+}1$), day type $d$ and hour $h$, the mean number of passengers on board a bus is estimated as
+\begin{equation}
+L_{r,s,d,h} = \frac{n_{r,s,d,h}}{E_{r,s,d,h}} \, K_r ,
+\label{eq:load}
+\end{equation}
+where $n$ is the number of ticketed passengers traversing the segment, summed over all days of that type; $E$ is the number of bus passages over the segment; and $K_r$ is the number of passengers represented by one e-ticket on route $r$. The following subsections describe the estimation of each term.
+
+\subsection{Assigning Tickets to Routes and Stops}
+Route identifiers in the ticket data match GTFS route names exactly for 98.2\% of tickets (e.g., \texttt{717AUP}), and rule-based normalisation resolves a further 0.7\%. Because GTFS routes are directional, travel direction follows from the route.
+
+Stop names in the ticket data follow a different convention from GTFS (e.g., ``Jait Pur Xing'' against ``Badarpur / Jaitpur Crossing''). Each name was therefore matched only against the stops of its own route, about 40 candidates, using two sources of evidence. The first is string similarity after expansion of common abbreviations. The second is the GPS position of the issuing vehicle at the time of sale, available for the 1.23 million tickets that carry a vehicle number. Aggregated across tickets that share a stop name, these positions identify the intended stop.
+
+In total, 97\% of tickets were assigned a route and both stops. The matched boarding stop lies within one stop of the vehicle's GPS position at the time of sale for 93.5\% of tickets, and coincides with it for 65\%. The most frequent discrepancy is one stop downstream, consistent with tickets being issued shortly after the bus departs. Ticket time is therefore used as a proxy for boarding time.
+
+\subsection{On-Board Passenger Flows}
+Each ticket contributes its passenger count to every segment between its boarding and alighting stops. The time at which it traverses each segment is the sale time plus the scheduled running time from the boarding stop. To allow for passengers alighting before or after the ticketed stop, 15\% of each ticket's weight is assigned one stop earlier and 15\% one stop later. Three day types are distinguished: weekday, Saturday and Sunday/holiday. Holidays were identified as weekdays with less than 70\% of the median weekday ticket volume, which flags 2~October (Gandhi Jayanti) and 20~October (Dussehra).
+
+\subsection{Bus Supply}
+For each GPS trip, stop passages were detected as position reports within 60\,m of a stop on the trip's route, and passage times at intermediate stops were interpolated by distance along the route. This yields, for each segment and hour, the number of bus passages $E$, the median travel time and the dwell time at each stop. With a reporting interval of about 11\,s, the 60\,m criterion detects roughly 62\% of passages, whereas daily GPS trip counts agree with the timetable to within 1\%. Segment counts were therefore rescaled to the route's GPS trip total, with the scaling factor capped at three. Two lower bounds protect against segments that are rarely detected: half of the 75th-percentile count on the same route and hour, and half of the scheduled passages.
+
+\subsection{Expansion from E-Tickets to Total Ridership}
+A uniform expansion factor, obtained by dividing published daily ridership (2.43 million~\cite{survey}) by the number of usable e-tickets (about 80{,}000 per day), gives $K \approx 30$. This factor produces implausible loads, such as 385 passengers on a route 717A bus at 09:00, because e-ticket adoption varies widely between routes: from 0.2 to more than 10 e-tickets per bus trip.
+
+Stop dwell times provide an independent measure of passenger activity. If each e-ticket represented the same number of passengers on every route, the marginal dwell time per e-ticket would be constant across routes. Dwell time, net of each stop's median dwell, was regressed on e-ticket boardings and alightings per bus, separately for eight groups of routes ordered by e-ticket intensity. The marginal dwell time falls from 47\,s per e-ticket in the lowest-intensity group to 3\,s in the highest (Fig.~\ref{fig:dwell}), with a log--log slope of $-0.70$. This motivates the route-specific expansion factor
+\begin{equation}
+K_r = c \left(\frac{\bar e}{e_r}\right)^{1-\gamma}, \qquad \gamma = 0.30,
+\label{eq:k}
+\end{equation}
+where $e_r$ is the number of e-tickets per bus trip on route $r$, shrunk towards the network mean $\bar e$ for routes with few trips. The constant $c$ is chosen so that total ridership equals the published value. Under this model, a route with ten times the e-ticket intensity of another has roughly one-fifth of its expansion factor. The estimated peak load on route 717A becomes about 96 passengers at 09:00, which exceeds rated capacity but is physically plausible.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.85\columnwidth]{v5_dwell_calibration.png}
+\caption{Marginal stop dwell time per e-ticket for eight route groups ordered by e-ticket intensity (error bars: 95\% bootstrap intervals over routes).}
+\label{fig:dwell}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.82\textwidth]{app_commuter.png}
+\caption{Commuter interface: query from Connaught Place to Anand Vihar at 18:00 on a weekday. The recommended option is crowded; the card shows the segment-level crowding profile, the off-peak travel time and a later, less crowded departure.}
+\label{fig:commuter}
+\end{figure*}
+
+\subsection{Sparse Observations and Confidence}
+Many segment-hours have few observations. Rates were therefore shrunk towards a prior $\lambda_0$, formed as the product of the route's hourly profile and the segment's share of route activity, using a Gamma--Poisson update with prior weight $M=8$ bus passages:
+\begin{equation}
+\hat\lambda = \frac{n + M\lambda_0}{E + M}.
+\end{equation}
+Each estimate is reported with an 80\% credible interval from the Gamma posterior and a confidence class. The class is \emph{high} for at least 30 ticketed passengers and 20 bus passages, \emph{medium} for at least 8 of each, and \emph{low} otherwise. Weighted by passengers, 80\% of weekday estimates are high-confidence and 5\% are low-confidence.
+
+\subsection{Crowding Levels}
+Estimated loads are compared with the seating and rated capacity of the vehicle type (Table~\ref{tab:levels})~\cite{evbus12,evbus9}. Vehicle type is inferred from GPS assignments: a bus operating predominantly on DEVi routes is classified as a 9\,m vehicle. The \emph{seats available} threshold is set at 85\% of seats, since a passenger boarding mid-route requires a vacant seat. Estimates exceeding twice the rated capacity (0.3\% of all estimates) are capped.
+
+\begin{table}[!htb]
+\caption{Crowding levels by vehicle type (passengers on board)}
+\label{tab:levels}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Lcccc@{}}
+\toprule
+Vehicle & Seats / total & Seats avail. & Standing & Crowded \\
+\midrule
+12\,m (most routes) & 37 / 63 & $\le 31$ & 32--63 & $> 63$ \\
+9\,m DEVi & 23 / 36 & $\le 19$ & 20--36 & $> 36$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Journey Planning}
+The planner is frequency-based, as most Delhi routes operate at short headways. An itinerary consists of an access walk (up to 900\,m at 1.2\,m/s with a detour factor of 1.25), a wait equal to half the observed headway (capped at 20\,min), an in-vehicle leg, an optional transfer (walk of up to 300\,m) and an egress walk. Segment travel times are the median GPS times for the relevant hour and day type. Where these are unavailable, the timetable is used, scaled by the route's observed speed. Each leg carries the crowding level of every segment at the time the bus is expected to traverse it. Itineraries are ranked by perceived time: total travel time, with waiting weighted at $1.5$, plus 5\,min per transfer, plus a crowding penalty scaled by a user-controlled comfort weight. In-vehicle time is weighted by $1.5$ when standing and $2.1$ when crowded, consistent with crowding valuation studies~\cite{wardman}.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.82\textwidth]{app_operator.png}
+\caption{Operator interface at 09:00 on a weekday: distribution of crowding levels by hour (top left), routes ranked by passengers in excess of capacity (bottom left), and segments on which the typical bus is at standing (amber) or crowded (red) levels.}
+\label{fig:operator}
+\end{figure*}
+
+%======================================================================
+\section{System}
+
+\subsection{Commuter Interface}
+Given an origin, a destination and a departure time, the planner returns two or three itineraries (Fig.~\ref{fig:commuter}). Each itinerary displays the travel time, the crowding level and a segment-level crowding profile, also drawn on the map. It also shows a confidence indicator, the travel time at an off-peak hour and, where applicable, a later departure with lower crowding. Table~\ref{tab:example} reports a representative peak-hour query in both directions.
+
+\begin{table}[!htb]
+\caption{Example queries (weekday, 18:00)}
+\label{tab:example}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}P{1.7cm}P{1.1cm}P{1.6cm}L@{}}
+\toprule
+Trip & Best option & Crowding & Additional information \\
+\midrule
+Connaught Pl.\ $\rightarrow$ Anand Vihar & Bus 73, 97\,min & Crowded ($\approx$67 on a 63-capacity bus) & 56\,min off-peak; departing at 18:10 gives standing room \\
+Anand Vihar $\rightarrow$ Connaught Pl. & Bus 943 or 73, $\approx$70\,min & Seats available & Counter-peak direction \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.78\textwidth]{v2_peaks.png}
+\caption{Left: e-tickets per hour on an average day, by day type. Right: estimated mean number of passengers per bus.}
+\label{fig:peaks}
+\end{figure*}
+
+\subsection{Operator Interface}
+The operator view (Fig.~\ref{fig:operator}) presents, for a chosen day type and hour, the distribution of crowding levels across the network and a map of segments on which the typical bus is at standing or crowded levels. It also ranks routes by passengers in excess of capacity, together with the additional buses per hour required to bring the peak segment within rated capacity (Table~\ref{tab:top}). For any route, a heatmap of load by hour and segment is available (Fig.~\ref{fig:heat}).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{app_route_heatmap.png}
+\caption{Load by hour (rows) and segment (columns) for route 258 towards Mori Gate. The route is crowded throughout the morning peak and uncrowded after 14:00; the opposite direction peaks in the evening.}
+\label{fig:heat}
+\end{figure}
+
+\begin{table}[!htb]
+\caption{Routes with the largest capacity shortfall (weekday)}
+\label{tab:top}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lLcccc@{}}
+\toprule
+Route & From $\rightarrow$ To & Hour & Load / cap. & Bus/h & Extra \\
+\midrule
+258 & Chauhan Patti $\rightarrow$ Mori Gate & 09 & 126+ / 63 & 8.0 & 9 \\
+778 & Madhu Vihar $\rightarrow$ Inderlok & 09 & 110+ / 55 & 11.9 & 12 \\
+569 & Sultan Puri $\rightarrow$ Safdarjung & 08 & 118 / 63 & 5.6 & 5 \\
+8 & Badarpur Border $\rightarrow$ Noida Ph.~2 & 09 & 126+ / 63 & 7.7 & 8 \\
+192 & Kashmere Gate $\rightarrow$ Burari & 19 & 126+ / 63 & 5.8 & 6 \\
+918 & Qamruddin Nagar $\rightarrow$ Secretariat & 09 & 122 / 62 & 8.3 & 8 \\
+405 & Badarpur Border $\rightarrow$ Mori Gate & 09 & 115 / 63 & 10.0 & 9 \\
+978 & Dichau Kalan $\rightarrow$ Azadpur & 09 & 114 / 63 & 13.2 & 12 \\
+\bottomrule
+\multicolumn{6}{@{}p{\columnwidth}@{}}{\scriptsize ``126+'': estimate reached the cap of twice the vehicle's rated capacity. ``Extra'': additional buses per hour required.}
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Validation}
+Table~\ref{tab:checks} summarises the validation against observed patterns and held-out data. Ticket volumes and estimated loads share the same daily profile, with distinct morning and evening peaks on weekdays and Saturdays and a flat profile on Sundays (Fig.~\ref{fig:peaks}). Crowding is concentrated almost entirely in the two peaks (Fig.~\ref{fig:levels}). Estimates obtained independently from the two halves of October agree closely (Fig.~\ref{fig:stab}). Observed bus travel times range from 0.8 times the scheduled time at 05:00 to 1.6 times at 18:00, which supports the use of GPS-derived travel times in the planner.
+
+\begin{table*}[!t]
+\caption{Validation against observed patterns and held-out data}
+\label{tab:checks}
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}P{5.4cm}L@{}}
+\toprule
+Check & Result \\
+\midrule
+Matched boarding stop vs.\ GPS position at sale & Within one stop for 93.5\% of tickets (65\% exact) \\
+Ticket route vs.\ GPS route of issuing vehicle & Agreement for 94\% of tickets with a vehicle number \\
+Peak periods & Weekday peaks at 09:00 and 18:00; 08:00--10:00 has $4.3\times$ the midday ticket volume \\
+Weekday vs.\ weekend & Saturday $0.79\times$ and Sunday $0.47\times$ weekday ticket volume; no distinct Sunday peaks \\
+Temporal concentration of crowding & 7.9\% of bus-stop passages crowded at 08:00--10:00 vs.\ 0.3\% at midday \\
+Corridors & Radial routes into central Delhi dominate the capacity-shortfall ranking (Table~\ref{tab:top}) \\
+Temporal stability (1--15 vs.\ 16--31 Oct, weekday) & High-confidence segment-hours: same level 85\%, within one level 99.8\%, Spearman $\rho = 0.90$; all segment-hours: same level 92\% \\
+Sensitivity to alighting allowance (0\% or 30\% instead of 15\%) & 99.6\% of levels unchanged \\
+Sensitivity to total ridership & Crowded share at 08:00--10:00: 1.9\% (1.45\,M/day~\cite{theprint}), 7.9\% (2.43\,M, adopted), 15.4\% (3.34\,M) \\
+Travel times, 1{,}950 held-out GPS trips (25--31 Oct) & Median absolute percentage error 14\% (GPS model) vs.\ 25\% (timetable); 38\% vs.\ 20\% of trips within 10\% \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{v2_levels_by_hour.png}
+\caption{Share of bus-stop passages at each crowding level by hour (weekday).}
+\label{fig:levels}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.78\columnwidth]{v4_stability.png}
+\caption{Load estimates for the same segment and hour obtained independently from 1--15 and 16--31 October (weekday, medium and high confidence).}
+\label{fig:stab}
+\end{figure}
+
+%======================================================================
+\section{Assumptions}
+Table~\ref{tab:assump} lists the principal modelling assumptions, their justification and their expected influence on the results. The total ridership figure has by far the largest effect. It determines the absolute level of all loads, but not the relative ranking of routes, segments or hours.
+
+\begin{table*}[!t]
+\caption{Modelling assumptions}
+\label{tab:assump}
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}P{6.2cm}P{4.6cm}L@{}}
+\toprule
+Assumption & Justification & Influence \\
+\midrule
+DTC carries 2.43\,M passengers/day, and this held in October 2026 & Economic Survey of Delhi 2025--26~\cite{survey} & High: sets absolute load levels, not relative rankings \\
+A route's e-ticket share depends on its e-ticket intensity (Eq.~\ref{eq:k}) and is constant across hours and stops & Dwell-time relationship (Fig.~\ref{fig:dwell}) & Medium: peaks may shift if e-ticket and cash passengers travel at different times \\
+Unobserved passengers (cash, passes, fare-free) travel like e-ticket passengers on the same route & Not testable with available data & Medium \\
+Ticket time approximates boarding time & GPS: tickets issued within about one stop of boarding & Low \\
+15\% of passengers alight one stop early and 15\% one stop late & Assumed; sensitivity tested & Very low (99.6\% of levels unchanged) \\
+A weekday with $<70\%$ of median ticket volume is a holiday & Identifies exactly the two October public holidays & Low \\
+A GPS report within 60\,m indicates a stop passage; counts rescaled to GPS trip totals & GPS trip totals match the timetable to within 1\% & Low to medium \\
+12\,m: 37 seats, 63 total; 9\,m DEVi: 23 seats, 36 total & Manufacturer and press figures~\cite{evbus12,evbus9} & Medium: shifts level thresholds \\
+Seats available up to 85\% of seats; loads capped at twice capacity & Mid-route boarding requires a vacant seat; physical limit & Low \\
+Walking speed 1.2\,m/s; wait of half the headway (max.\ 20\,min); at most one transfer & Standard planning values & Travel times only \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+%======================================================================
+\section{Limitations}
+The absolute number of passengers on board depends on a single published ridership figure; an error in that figure scales all loads proportionally. The identification of the most crowded routes, segments and hours does not depend on it, so the operator ranking is more robust than the absolute counts.
+
+Estimates are least reliable on routes with very few e-tickets, where each ticket represents many passengers; these are labelled low-confidence in the interface. The same applies to late-night and early-morning hours (roughly 22:00--05:00), when tickets are scarce and estimates rely on the route's daily profile.
+
+Vehicle size is inferred from route assignments, and seating figures are fleet averages. Differences in e-ticket use between hours of the day, for example higher app use among peak-hour commuters, cannot be identified from these data. Finally, the planner uses typical headways rather than exact departures and allows at most one transfer.
+
+%======================================================================
+\section{Reproducibility}
+A single script, \texttt{run\_pipeline.sh}, rebuilds every table and figure from the raw data in about 45 minutes on a laptop. The application is served with \texttt{uvicorn app.main:app}, and its API is documented at \texttt{/docs}. All outputs are Parquet tables: segment-level crowding, route--hour summaries, travel times, headways and per-route expansion factors. Modelling parameters are defined as constants in \texttt{pipeline/model.py}, so alternative assumptions can be evaluated by rerunning the final two stages.
+
+%======================================================================
+\section{Conclusion and Future Work}
+Electronic ticket data alone cannot determine how full a bus is. Combined with GPS-derived bus supply and a dwell-time calibration of route-specific e-ticket coverage, they yield crowding estimates that are temporally stable, consistent with known travel patterns and simple enough for commuters to interpret at a glance. The most valuable extensions would be:
+\begin{itemize}
+\item conductor-issued (ETM) ticket data, which would replace the dwell-time expansion with direct counts;
+\item route-level ridership statistics and a vehicle fleet register from DTC;
+\item a small sample of automatic passenger counts or manual load surveys, to validate absolute loads.
+\end{itemize}
+
+%======================================================================
+\section*{Acknowledgment}
+Claude (Anthropic) was used for programming assistance in developing the data-processing pipeline and the software described in this paper.
+
+%======================================================================
+\FloatBarrier
+\begin{thebibliography}{9}
+\bibitem{dts} Delhi Transport Stack / IIIT-Delhi, ``Delhi bus GPS (GTFS-Realtime) and ONDC e-ticketing data, October 2026,'' data release. [Online]. Available: \url{https://delhi.transportstack.in}
+
+\bibitem{gtfs} MobilityData, ``GTFS Schedule reference'' and ``GTFS Realtime reference.'' [Online]. Available: \url{https://gtfs.org}
+
+\bibitem{survey} ``Economic Survey 2025-26 finds Delhi bus ridership down nearly 20\%,'' \emph{NewsBytes}. [Online]. Available: \url{https://www.newsbytesapp.com/news/auto/economic-survey-2025-26-finds-delhi-bus-ridership-down-nearly-20/story}
+
+\bibitem{theprint} ``Delhi's DEVi buses can revolutionise neighbourhood mobility. Fix frequency first,'' \emph{ThePrint}. [Online]. Available: \url{https://theprint.in/ground-reports/delhis-devi-buses-can-revolutionise-neighbourhood-mobility-fix-frequency-first/2941380/}
+
+\bibitem{evbus12} ``Switch Mobility delivers first batch of EiV12 electric buses to Delhi Transport Department,'' \emph{Autocar Pro}. [Online]. Available: \url{https://www.autocarpro.in}
+
+\bibitem{evbus9} ``Delhi drives forward with nine-metre electric buses for efficient urban transit,'' \emph{Devdiscourse}. [Online]. Available: \url{https://www.devdiscourse.com/article/business/3711986-delhi-drives-forward-with-nine-metre-electric-buses-for-efficient-urban-transit}
+
+\bibitem{wardman} M. Wardman and G. Whelan, ``Twenty years of rail crowding valuation studies: Evidence and lessons from British experience,'' \emph{Transport Reviews}, vol.~31, no.~3, pp.~379--398, 2011.
+\end{thebibliography}
+
+\end{document}
